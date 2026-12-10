@@ -30,7 +30,12 @@
   function qty() { return state.items.reduce(function (a, i) { return a + i.qty; }, 0); }
   function sum() { return state.items.reduce(function (a, i) { return a + (i.price == null ? 0 : i.price * i.qty); }, 0); }
   function hasUnpriced() { return state.items.some(function (i) { return i.price == null; }); }
-  function fmt(n) { var r = Math.round(n * 100) / 100; return r % 1 === 0 ? String(r) : r.toFixed(2); }
+  function fmt(n) {
+    var r = Math.round(n * 100) / 100;
+    var s = (r % 1 === 0) ? String(r) : r.toFixed(2);
+    if (CFG.digits === 'ar') s = s.replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(+d); });
+    return s;
+  }
   function ltr(n) { return '<span dir="ltr">' + fmt(n) + '</span>'; }
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -44,7 +49,7 @@
     });
     if (state.branch) out.push('الفرع: ' + state.branch);
     else if (CFG.place) out.push('الموقع: ' + CFG.place);
-    if (qty()) out.push('الإجمالي: ' + fmt(sum()) + ' ر.س');
+    if (sum() > 0) out.push('الإجمالي: ' + fmt(sum()) + ' ر.س');
     if (hasUnpriced()) out.push('ملاحظة: المنتجات المعلّمة «السعر من الفرع» يُحدَّد سعرها من الفرع.');
     return out.join('\n');
   }
@@ -132,12 +137,12 @@
 
   function render() {
     var n = qty(), t = sum();
-    elCount.textContent = n;
-    elSum.innerHTML = n ? ltr(t) + ' ر.س' : '';
+    elCount.innerHTML = fmt(n);
+    elSum.innerHTML = t > 0 ? ltr(t) + ' ر.س' : '';
 
     if (!state.items.length) {
       elLines.innerHTML = '<li class="cart-empty">السلة فاضية — أضف اللي تبغاه من المنيو.</li>';
-      elTotal.innerHTML = '<span dir="ltr">0</span> ر.س';
+      elTotal.innerHTML = '—';
       elHint.textContent = '';
       elActions.innerHTML = '';
       return;
@@ -150,16 +155,17 @@
         + '<span class="cl-price">' + (i.price == null ? 'السعر من الفرع' : ltr(i.price * i.qty) + ' ر.س') + '</span></div>'
         + '<div class="cl-bot"><div class="cl-qty">'
         + '<button type="button" class="q" data-act="dec" data-idx="' + idx + '" aria-label="أنقص كمية ' + esc(i.name) + '">−</button>'
-        + '<b>' + i.qty + '</b>'
+        + '<b>' + fmt(i.qty) + '</b>'
         + '<button type="button" class="q" data-act="inc" data-idx="' + idx + '" aria-label="زد كمية ' + esc(i.name) + '">+</button>'
         + '</div>'
         + '<button type="button" class="cl-del" data-act="del" data-idx="' + idx + '">حذف</button></div></li>';
     });
     elLines.innerHTML = rows;
 
-    elTotal.innerHTML = ltr(t) + ' ر.س';
+    elTotal.innerHTML = t > 0 ? ltr(t) + ' ر.س' : '<span class="cart-tbd">يُحدَّد من الفرع</span>';
     elHint.textContent = hasUnpriced()
-      ? 'الأسعار المعلّمة «السعر من الفرع» ما تنحسب في الإجمالي، ويحددها الفرع.'
+      ? (t > 0 ? 'الأسعار المعلّمة «السعر من الفرع» ما تنحسب في الإجمالي، ويحددها الفرع.'
+               : 'الأسعار تُحدَّد من الفرع. أرسل الطلب ونأكده لك بالسعر.')
       : 'الإجمالي شامل كل المنتجات في السلة.';
 
     var txt = orderText();
